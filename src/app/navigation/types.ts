@@ -20,6 +20,7 @@ export type RootStackParamList = {
   ResetPassword: undefined;
   MainTabs: undefined;
   NewChat: undefined;
+  Settings: undefined;
   ChatDetail: {
     conversationId: string;
     title: string;
