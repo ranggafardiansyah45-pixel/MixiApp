@@ -6,7 +6,7 @@ import {
   Text,
   ViewStyle,
 } from 'react-native';
-import { LiquidGlassView } from '@sbaiahmed1/react-native-blur';
+import { LiquidGlassView } from './GlassBase';
 import { useTheme } from '../../providers';
 
 type GlassButtonProps = {
