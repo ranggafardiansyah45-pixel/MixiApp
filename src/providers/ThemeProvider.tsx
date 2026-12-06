@@ -3,9 +3,17 @@ import { useColorScheme } from 'react-native';
 import {
   AppTheme,
   ThemeMode,
+  ThemeName,
   darkTheme,
   lightTheme,
+  pinkTheme,
 } from '../design-system/themes';
+
+const themes: Record<ThemeName, AppTheme> = {
+  dark: darkTheme,
+  light: lightTheme,
+  pink: pinkTheme,
+};
 
 type ThemeContextValue = {
   theme: AppTheme;
@@ -24,13 +32,9 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const [mode, setMode] = useState<ThemeMode>('system');
 
   const value = useMemo<ThemeContextValue>(() => {
-    const resolved =
+    const name: ThemeName =
       mode === 'system' ? (systemScheme === 'light' ? 'light' : 'dark') : mode;
-    return {
-      theme: resolved === 'light' ? lightTheme : darkTheme,
-      mode,
-      setMode,
-    };
+    return { theme: themes[name], mode, setMode };
   }, [mode, systemScheme]);
 
   return (
