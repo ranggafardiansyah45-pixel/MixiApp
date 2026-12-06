@@ -1,4 +1,20 @@
-export const colors = {
+export type ColorPalette = {
+  primary: string;
+  secondary: string;
+  iceBlue: string;
+  textOnPrimary: string;
+  background: string;
+  surface: string;
+  surfaceElevated: string;
+  glass: string;
+  border: string;
+  divider: string;
+  message: { outgoingTime: string };
+  text: { primary: string; secondary: string; muted: string };
+  status: { success: string; danger: string; warning: string };
+};
+
+export const colors: ColorPalette = {
   primary: '#0A84FF',
   secondary: '#64B5FF',
   iceBlue: '#A9D8FF',
@@ -26,6 +42,7 @@ export const colors = {
     danger: '#FF453A',
     warning: '#FF9F0A',
   },
-} as const;
+};
 
-export type AppColors = typeof colors;
+export const darkColors = colors;
+export type AppColors = ColorPalette;

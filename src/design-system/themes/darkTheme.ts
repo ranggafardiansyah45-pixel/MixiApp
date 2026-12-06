@@ -1,18 +1,14 @@
-import {
-  colors,
+import { spacing, radius, typography, elevation } from '../tokens';
+import { darkColors } from '../tokens/colors';
+import { AppTheme } from './types';
+
+export const darkTheme: AppTheme = {
+  mode: 'dark',
+  colors: darkColors,
   spacing,
   radius,
   typography,
   elevation,
-} from '../tokens';
+};
 
-export const darkTheme = {
-  mode: 'dark' as const,
-  colors,
-  spacing,
-  radius,
-  typography,
-  elevation,
-} as const;
-
-export type DarkTheme = typeof darkTheme;
+export type DarkTheme = AppTheme;

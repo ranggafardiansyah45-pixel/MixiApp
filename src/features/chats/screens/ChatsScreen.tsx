@@ -265,7 +265,7 @@ export function ChatsScreen() {
                 <Text style={styles.chatInitial}>{chat.initials}</Text>
               </View>
 
-              <View style={styles.chatDetails}>
+              <View style={[styles.chatDetails, { borderBottomColor: theme.colors.divider }]}>
                 <View style={styles.chatTopLine}>
                   <Text
                     numberOfLines={1}
@@ -429,7 +429,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   storyInitial: {
-    color: theme.colors.textOnPrimary,
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -451,7 +451,7 @@ const styles = StyleSheet.create({
     marginRight: 13,
   },
   chatInitial: {
-    color: theme.colors.textOnPrimary,
+    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',
   },
@@ -459,7 +459,6 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.divider,
     paddingBottom: 12,
   },
   chatTopLine: {
@@ -496,7 +495,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
   },
   unreadText: {
-    color: theme.colors.textOnPrimary,
+    color: '#FFFFFF',
     fontSize: 10,
     fontWeight: '700',
   },
