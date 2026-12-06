@@ -6,7 +6,7 @@ This archive contains the approved **folder skeleton** for MixiApp. It does not 
 - React Native CLI (Bare) + TypeScript; no Expo and no Expo Router.
 - Android-first.
 - Supabase backend.
-- Android package ID: `com.mixistudio.smallchat`.
+- Android package ID: `com.mixistudio.mixiapp`.
 - Feature-Based Modular Architecture with shared layered infrastructure.
 - The approved MixiApp blueprint and Preview UI #2 remain the source of truth for product behavior and visual design.
 
