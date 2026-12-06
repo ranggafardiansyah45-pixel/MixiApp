@@ -17,7 +17,7 @@ export function GlassSurface({ children, style }: GlassSurfaceProps) {
 
   return (
     <LiquidGlassView
-      glassType="clear"
+      glassType="frosted"
       glassTintColor={theme.colors.glass}
       glassOpacity={1}
       isInteractive={false}
@@ -26,7 +26,7 @@ export function GlassSurface({ children, style }: GlassSurfaceProps) {
         styles.surface,
         {
           borderColor: theme.colors.border,
-          borderRadius: theme.radius.xl,
+          borderRadius: theme.radius.xxl,
           elevation: theme.elevation.low,
         },
         style,
