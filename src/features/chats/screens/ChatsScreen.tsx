@@ -152,11 +152,17 @@ export function ChatsScreen() {
             </Text>
           </View>
 
-          <GlassSurface style={styles.addButton}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="New chat"
+            onPress={() => navigation.navigate('NewChat')}
+          >
+            <GlassSurface style={styles.addButton}>
             <Text style={[styles.addIcon, { color: theme.colors.iceBlue }]}>
               +
             </Text>
           </GlassSurface>
+          </Pressable>
         </View>
 
         <GlassSurface style={styles.searchContainer}>

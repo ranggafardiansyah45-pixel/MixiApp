@@ -11,6 +11,7 @@ export type MainTabParamList = {
 
 export type RootStackParamList = {
   MainTabs: undefined;
+  NewChat: undefined;
   ChatDetail: {
     conversationId: string;
     title: string;
