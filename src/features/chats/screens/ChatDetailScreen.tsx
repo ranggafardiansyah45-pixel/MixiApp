@@ -1,41 +1,34 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
+  FlatList,
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-
-import { GlassSurface } from '../../../design-system/glass';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../providers';
+import { AppText, Avatar } from '../../../design-system/components';
+import { LiquidGlassView } from '../../../design-system/glass/GlassBase';
 import type { RootStackParamList } from '../../../app/navigation/types';
+import { MessageBubble, BubbleLayout } from '../components/MessageBubble';
+import { MessageContextMenu } from '../components/MessageContextMenu';
+import type { Message, MessageStatus } from '../types/message';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ChatDetail'>;
 
-type Message = {
-  id: string;
-  text: string;
-  time: string;
-  isMine: boolean;
-};
-
 const initialMessages: Message[] = [
-  {
-    id: '1',
-    text: 'Hey, how are you?',
-    time: '14.28',
-    isMine: false,
-  },
+  { id: '1', text: 'Hey, how are you?', time: '14.28', isMine: false },
   {
     id: '2',
     text: "I'm good! How about you?",
     time: '14.29',
     isMine: true,
+    status: 'read',
   },
   {
     id: '3',
@@ -45,297 +38,403 @@ const initialMessages: Message[] = [
   },
 ];
 
+function nowTime() {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return pad(d.getHours()) + '.' + pad(d.getMinutes());
+}
+
+type MenuState = { message: Message; layout: BubbleLayout } | null;
+
 export function ChatDetailScreen({ navigation, route }: Props) {
   const theme = useTheme();
-  const [messages, setMessages] = useState(initialMessages);
+  const insets = useSafeAreaInsets();
+  const { title, isGroup } = route.params;
+
+  const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [draft, setDraft] = useState('');
+  const [replyingTo, setReplyingTo] = useState<Message | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [menu, setMenu] = useState<MenuState>(null);
+
+  const listRef = useRef<FlatList<Message>>(null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      pending.forEach(clearTimeout);
+    };
+  }, []);
+
+  const byId = useMemo(() => {
+    const map = new Map<string, Message>();
+    messages.forEach(m => map.set(m.id, m));
+    return map;
+  }, [messages]);
+
+  const selectionMode = selectedIds.length > 0;
+
+  const setStatus = (id: string, status: MessageStatus) => {
+    setMessages(prev => prev.map(m => (m.id === id ? { ...m, status } : m)));
+  };
 
   const handleSend = () => {
     const text = draft.trim();
-
     if (!text) {
       return;
     }
 
-    const newMessage: Message = {
-      id: `${Date.now()}`,
-      text,
-      time: new Date().toLocaleTimeString('id-ID', {
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-      isMine: true,
-    };
+    if (editingId) {
+      setMessages(prev =>
+        prev.map(m => (m.id === editingId ? { ...m, text, edited: true } : m)),
+      );
+      setEditingId(null);
+      setDraft('');
+      return;
+    }
 
-    setMessages(current => [...current, newMessage]);
+    const id = String(Date.now());
+    const message: Message = {
+      id,
+      text,
+      time: nowTime(),
+      isMine: true,
+      status: 'sent',
+      replyToId: replyingTo ? replyingTo.id : undefined,
+    };
+    setMessages(prev => [...prev, message]);
     setDraft('');
+    setReplyingTo(null);
+
+    timers.current.push(setTimeout(() => setStatus(id, 'delivered'), 900));
+    timers.current.push(setTimeout(() => setStatus(id, 'read'), 2200));
   };
+
+  const cancelContext = () => {
+    if (editingId) {
+      setDraft('');
+    }
+    setEditingId(null);
+    setReplyingTo(null);
+  };
+
+  const startReply = (message: Message) => {
+    setEditingId(null);
+    setReplyingTo(message);
+  };
+
+  const startEdit = (message: Message) => {
+    setReplyingTo(null);
+    setEditingId(message.id);
+    setDraft(message.text);
+  };
+
+  const react = (message: Message, emoji: string) => {
+    setMessages(prev =>
+      prev.map(m => {
+        if (m.id !== message.id) {
+          return m;
+        }
+        const current = m.reactions ?? [];
+        return {
+          ...m,
+          reactions: current.includes(emoji)
+            ? current.filter(e => e !== emoji)
+            : [...current, emoji],
+        };
+      }),
+    );
+  };
+
+  const deleteMessages = (ids: string[]) => {
+    setMessages(prev =>
+      prev.flatMap(m => {
+        if (!ids.includes(m.id)) {
+          return [m];
+        }
+        if (m.isMine && !m.deleted) {
+          return [
+            {
+              ...m,
+              deleted: true,
+              reactions: [],
+              replyToId: undefined,
+            },
+          ];
+        }
+        return [];
+      }),
+    );
+    if (editingId && ids.includes(editingId)) {
+      cancelContext();
+    }
+    setSelectedIds([]);
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds(prev =>
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id],
+    );
+  };
+
+  const handlePress = (message: Message) => {
+    if (selectionMode) {
+      toggleSelect(message.id);
+    }
+  };
+
+  const handleLongPress = (message: Message, layout: BubbleLayout) => {
+    if (selectionMode) {
+      toggleSelect(message.id);
+      return;
+    }
+    setMenu({ message, layout });
+  };
+
+  const header = selectionMode ? (
+    <View style={styles.header}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setSelectedIds([])}
+        hitSlop={12}
+        style={styles.headerSide}>
+        <AppText variant="heading" tone="accent">
+          ✕
+        </AppText>
+      </Pressable>
+      <AppText variant="heading" style={styles.headerCenter}>
+        {selectedIds.length} selected
+      </AppText>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => deleteMessages(selectedIds)}
+        hitSlop={12}>
+        <AppText
+          variant="body"
+          style={{ color: theme.colors.status.danger, fontWeight: '700' }}>
+          Delete
+        </AppText>
+      </Pressable>
+    </View>
+  ) : (
+    <View style={styles.header}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+        onPress={() => navigation.goBack()}
+        hitSlop={12}
+        style={styles.headerSide}>
+        <AppText variant="title" tone="accent">
+          ‹
+        </AppText>
+      </Pressable>
+      <Avatar name={title} size={40} />
+      <View style={styles.headerText}>
+        <AppText variant="heading" numberOfLines={1}>
+          {title}
+        </AppText>
+        <AppText variant="caption" tone="muted">
+          {isGroup ? 'Group' : 'Online'}
+        </AppText>
+      </View>
+    </View>
+  );
+
+  const contextBar =
+    replyingTo || editingId ? (
+      <View
+        style={[
+          styles.contextBar,
+          {
+            backgroundColor: theme.colors.surfaceElevated,
+            borderLeftColor: theme.colors.primary,
+          },
+        ]}>
+        <View style={styles.flex}>
+          <AppText variant="caption" tone="accent" style={styles.bold}>
+            {editingId
+              ? 'Editing message'
+              : 'Replying to ' + (replyingTo?.isMine ? 'yourself' : title)}
+          </AppText>
+          {replyingTo ? (
+            <AppText variant="caption" tone="secondary" numberOfLines={1}>
+              {replyingTo.text}
+            </AppText>
+          ) : null}
+        </View>
+        <Pressable accessibilityRole="button" onPress={cancelContext} hitSlop={12}>
+          <AppText variant="heading" tone="muted">
+            ✕
+          </AppText>
+        </Pressable>
+      </View>
+    ) : null;
+
+  const canSend = draft.trim().length > 0;
 
   return (
     <KeyboardAvoidingView
-      style={[
-        styles.container,
-        { backgroundColor: theme.colors.background },
-      ]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
-    >
+      style={[styles.screen, { backgroundColor: theme.colors.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View
-        style={[
-          styles.header,
-          { borderBottomColor: theme.colors.border },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Kembali ke daftar chat"
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-        >
-          <Text style={[styles.backIcon, { color: theme.colors.iceBlue }]}>
-            ‹
-          </Text>
-        </Pressable>
-
-        <View style={styles.headerDetails}>
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.headerTitle,
-              { color: theme.colors.text.primary },
-            ]}
-          >
-            {route.params.title}
-          </Text>
-
-          <Text
-            style={[
-              styles.headerSubtitle,
-              { color: theme.colors.text.muted },
-            ]}
-          >
-            {route.params.isGroup ? 'Group conversation' : 'Private conversation'}
-          </Text>
-        </View>
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Informasi percakapan"
-          style={styles.moreButton}
-        >
-          <Text style={[styles.moreIcon, { color: theme.colors.text.primary }]}>
-            ⋯
-          </Text>
-        </Pressable>
+        style={{
+          paddingTop: insets.top + theme.spacing.sm,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: theme.colors.divider,
+        }}>
+        {header}
       </View>
 
-      <ScrollView
-        style={styles.messageArea}
-        contentContainerStyle={styles.messageContent}
+      <FlatList
+        ref={listRef}
+        data={messages}
+        extraData={selectedIds}
+        keyExtractor={item => item.id}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-      >
-        {messages.map(message => (
-          <View
-            key={message.id}
-            style={[
-              styles.messageRow,
-              message.isMine ? styles.myMessageRow : styles.theirMessageRow,
-            ]}
-          >
-            <View
-              style={[
-                styles.messageBubble,
-                {
-                  backgroundColor: message.isMine
-                    ? theme.colors.primary
-                    : theme.colors.surfaceElevated,
-                  borderColor: message.isMine
-                    ? theme.colors.primary
-                    : theme.colors.border,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.messageText,
-                  message.isMine
-                    ? { color: theme.colors.textOnPrimary }
-                    : { color: theme.colors.text.primary },
-                ]}
-              >
-                {message.text}
-              </Text>
-
-              <Text
-                style={[
-                  styles.messageTime,
-                  message.isMine
-                    ? { color: theme.colors.message.outgoingTime }
-                    : { color: theme.colors.text.muted },
-                ]}
-              >
-                {message.time}
-              </Text>
-            </View>
-          </View>
-        ))}
-      </ScrollView>
+        contentContainerStyle={styles.list}
+        onContentSizeChange={() =>
+          listRef.current?.scrollToEnd({ animated: true })
+        }
+        renderItem={({ item }) => (
+          <MessageBubble
+            message={item}
+            replyTarget={item.replyToId ? byId.get(item.replyToId) : undefined}
+            peerName={title}
+            selected={selectedIds.includes(item.id)}
+            onPress={handlePress}
+            onLongPress={handleLongPress}
+          />
+        )}
+      />
 
       <View
-        style={[
-          styles.composerContainer,
-          { borderTopColor: theme.colors.border },
-        ]}
-      >
-        <GlassSurface style={styles.composer}>
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            placeholder="Write a message..."
-            placeholderTextColor={theme.colors.text.muted}
-            style={[
-              styles.input,
-              { color: theme.colors.text.primary },
-            ]}
-            multiline
-            maxLength={4000}
-          />
+        style={{
+          paddingHorizontal: theme.spacing.md,
+          paddingTop: theme.spacing.sm,
+          paddingBottom: Math.max(insets.bottom, 10),
+        }}>
+        {contextBar}
+        <View style={styles.composerRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Attach"
+            onPress={() =>
+              Alert.alert(
+                'Attachment',
+                'The media picker will be connected in the Media module.',
+              )
+            }>
+            <LiquidGlassView
+              glassType="regular"
+              shape="circle"
+              style={styles.circle}>
+              <AppText variant="heading" tone="accent">
+                +
+              </AppText>
+            </LiquidGlassView>
+          </Pressable>
+
+          <LiquidGlassView
+            glassType="regular"
+            shape="pill"
+            style={styles.inputGlass}>
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              placeholder="Message"
+              placeholderTextColor={theme.colors.text.muted}
+              multiline
+              style={[styles.input, { color: theme.colors.text.primary }]}
+            />
+          </LiquidGlassView>
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Kirim pesan"
-            disabled={!draft.trim()}
+            accessibilityLabel="Send"
+            disabled={!canSend}
             onPress={handleSend}
             style={[
-              styles.sendButton,
+              styles.circle,
               {
-                backgroundColor: draft.trim()
-                  ? theme.colors.primary
-                  : theme.colors.surfaceElevated,
+                backgroundColor: theme.colors.primary,
+                opacity: canSend ? 1 : 0.45,
               },
-            ]}
-          >
-            <Text style={[styles.sendIcon, { color: theme.colors.textOnPrimary }]}>↑</Text>
+            ]}>
+            <AppText variant="heading" tone="onPrimary">
+              {editingId ? '✓' : '➤'}
+            </AppText>
           </Pressable>
-        </GlassSurface>
+        </View>
       </View>
+
+      {menu ? (
+        <MessageContextMenu
+          message={menu.message}
+          layout={menu.layout}
+          replyTarget={
+            menu.message.replyToId ? byId.get(menu.message.replyToId) : undefined
+          }
+          peerName={title}
+          onClose={() => setMenu(null)}
+          onReact={react}
+          onReply={startReply}
+          onEdit={startEdit}
+          onSelect={m => setSelectedIds([m.id])}
+          onDelete={m => deleteMessages([m.id])}
+        />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  screen: { flex: 1 },
+  flex: { flex: 1 },
+  bold: { fontWeight: '700' },
   header: {
-    minHeight: 68,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingBottom: 10,
   },
-  backButton: {
-    width: 40,
+  headerSide: { width: 28, alignItems: 'flex-start' },
+  headerCenter: { flex: 1, textAlign: 'center' },
+  headerText: { flex: 1, marginLeft: 10 },
+  list: { paddingVertical: 10 },
+  contextBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderLeftWidth: 3,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginBottom: 8,
+  },
+  composerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+  },
+  circle: {
+    width: 44,
     height: 44,
-    justifyContent: 'center',
-  },
-  backIcon: {
-    fontSize: 38,
-    lineHeight: 42,
-  },
-  headerDetails: {
-    flex: 1,
-    minWidth: 0,
-    marginLeft: 8,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  headerSubtitle: {
-    fontSize: 11,
-    marginTop: 3,
-  },
-  moreButton: {
-    width: 40,
-    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  moreIcon: {
-    fontSize: 26,
-    fontWeight: '700',
-  },
-  messageArea: {
+  inputGlass: {
     flex: 1,
-  },
-  messageContent: {
-    paddingHorizontal: 16,
-    paddingVertical: 20,
-    gap: 14,
-  },
-  messageRow: {
-    width: '100%',
-    flexDirection: 'row',
-  },
-  myMessageRow: {
-    justifyContent: 'flex-end',
-  },
-  theirMessageRow: {
-    justifyContent: 'flex-start',
-  },
-  messageBubble: {
-    maxWidth: '82%',
-    minWidth: 90,
-    paddingHorizontal: 14,
-    paddingTop: 11,
-    paddingBottom: 8,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  messageText: {
-    fontSize: 14,
-    lineHeight: 21,
-  },
-  otherMessageText: {},
-  messageTime: {
-    fontSize: 10,
-    textAlign: 'right',
-    marginTop: 5,
-  },
-  otherMessageTime: {},
-  composerContainer: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  composer: {
-    minHeight: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 14,
-    paddingRight: 6,
-    borderRadius: 26,
+    minHeight: 44,
+    marginHorizontal: 8,
+    justifyContent: 'center',
   },
   input: {
-    flex: 1,
-    maxHeight: 110,
-    minHeight: 40,
-    paddingTop: 10,
-    paddingBottom: 10,
-    fontSize: 14,
-  },
-  sendButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendIcon: {
-    fontSize: 23,
-    fontWeight: '700',
-    marginTop: -2,
+    maxHeight: 120,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    fontSize: 15,
+    textAlignVertical: 'center',
   },
 });
