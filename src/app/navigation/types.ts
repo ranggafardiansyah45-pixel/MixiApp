@@ -10,6 +10,8 @@ export type MainTabParamList = {
 };
 
 export type RootStackParamList = {
+  Splash: undefined;
+  Login: undefined;
   MainTabs: undefined;
   NewChat: undefined;
   ChatDetail: {

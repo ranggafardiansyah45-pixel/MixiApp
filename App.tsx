@@ -3,7 +3,7 @@ import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppNavigator } from './src/app/navigation';
-import { ThemeProvider, useTheme } from './src/providers';
+import { AuthProvider, ThemeProvider, useTheme } from './src/providers';
 
 function ThemedStatusBar() {
   const theme = useTheme();
@@ -18,8 +18,10 @@ function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <ThemedStatusBar />
-        <AppNavigator />
+        <AuthProvider>
+          <ThemedStatusBar />
+          <AppNavigator />
+        </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );
