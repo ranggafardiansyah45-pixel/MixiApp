@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { MainTabNavigator } from './MainTabNavigator';
 import { ChatDetailScreen } from '../../features/chats/screens/ChatDetailScreen';
 import { NewChatScreen } from '../../features/contacts';
+import { SettingsScreen } from '../../features/settings';
 import {
   LoginScreen,
   RegisterScreen,
@@ -53,6 +54,11 @@ export function RootStackNavigator() {
       ) : (
         <>
           <Stack.Screen name="MainTabs" component={MainTabNavigator} />
+          <Stack.Screen
+            name="Settings"
+            component={SettingsScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
           <Stack.Screen
             name="NewChat"
             component={NewChatScreen}
