@@ -5,6 +5,7 @@ import { ChatsScreen } from '../../features/chats/screens/ChatsScreen';
 import { StoryScreen } from '../../features/story/screens/StoryScreen';
 import { CallsScreen } from '../../features/calls/screens/CallsScreen';
 import { ProfileScreen } from '../../features/profile/screens/ProfileScreen';
+import { GlassTabBar } from './GlassTabBar';
 import { MainTabParamList } from './types';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -15,21 +16,10 @@ export function MainTabNavigator() {
   return (
     <Tab.Navigator
       initialRouteName="Chats"
+      tabBar={props => <GlassTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: theme.colors.primary,
-        tabBarInactiveTintColor: theme.colors.text.muted,
-        tabBarStyle: {
-          backgroundColor: theme.colors.surface,
-          borderTopColor: theme.colors.border,
-          height: 64,
-          paddingTop: 8,
-          paddingBottom: 8,
-        },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
-        },
+        sceneStyle: { backgroundColor: theme.colors.background },
       }}
     >
       <Tab.Screen name="Chats" component={ChatsScreen} />
