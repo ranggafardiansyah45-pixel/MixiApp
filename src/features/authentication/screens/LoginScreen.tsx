@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../../../app/navigation/types';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth, useTheme } from '../../../providers';
@@ -14,6 +17,8 @@ export function LoginScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { signIn } = useAuth();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   const [method, setMethod] = useState<Method>('email');
   const [email, setEmail] = useState('');
@@ -32,9 +37,6 @@ export function LoginScreen() {
     };
   }, []);
 
-  const soon = (title: string) => {
-    Alert.alert(title, 'This will be available in the next step.');
-  };
 
   const submit = () => {
     const next: Record<string, string> = {};
@@ -56,7 +58,7 @@ export function LoginScreen() {
     }
 
     if (method === 'phone') {
-      Alert.alert('Send OTP', 'The OTP screen comes in the next step.');
+      navigation.navigate('VerifyOtp', { target: phone.trim(), purpose: 'login' });
       return;
     }
 
@@ -148,7 +150,7 @@ export function LoginScreen() {
               </AppText>
             </Pressable>
             <Pressable
-              onPress={() => soon('Reset password')}
+              onPress={() => navigation.navigate('ResetPassword')}
               hitSlop={8}>
               <AppText variant="caption" tone="accent" style={styles.bold}>
                 Forgot password?
@@ -198,7 +200,7 @@ export function LoginScreen() {
         <AppText variant="body" tone="secondary">
           Don't have an account?{' '}
         </AppText>
-        <Pressable onPress={() => soon('Create account')} hitSlop={8}>
+        <Pressable onPress={() => navigation.navigate('Register')} hitSlop={8}>
           <AppText variant="body" tone="accent" style={styles.bold}>
             Sign Up
           </AppText>
