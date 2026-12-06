@@ -12,6 +12,12 @@ export type MainTabParamList = {
 export type RootStackParamList = {
   Splash: undefined;
   Login: undefined;
+  Register: undefined;
+  VerifyOtp: {
+    target: string;
+    purpose: 'register' | 'login';
+  };
+  ResetPassword: undefined;
   MainTabs: undefined;
   NewChat: undefined;
   ChatDetail: {

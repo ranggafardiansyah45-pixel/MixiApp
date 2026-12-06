@@ -4,7 +4,13 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { MainTabNavigator } from './MainTabNavigator';
 import { ChatDetailScreen } from '../../features/chats/screens/ChatDetailScreen';
 import { NewChatScreen } from '../../features/contacts';
-import { LoginScreen, SplashScreen } from '../../features/authentication';
+import {
+  LoginScreen,
+  RegisterScreen,
+  ResetPasswordScreen,
+  SplashScreen,
+  VerifyOtpScreen,
+} from '../../features/authentication';
 import { useAuth } from '../../providers';
 import type { RootStackParamList } from './types';
 
@@ -22,11 +28,28 @@ export function RootStackNavigator() {
           options={{ animation: 'fade' }}
         />
       ) : status === 'signedOut' ? (
-        <Stack.Screen
-          name="Login"
-          component={LoginScreen}
-          options={{ animation: 'fade' }}
-        />
+        <>
+          <Stack.Screen
+            name="Login"
+            component={LoginScreen}
+            options={{ animation: 'fade' }}
+          />
+          <Stack.Screen
+            name="Register"
+            component={RegisterScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="VerifyOtp"
+            component={VerifyOtpScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="ResetPassword"
+            component={ResetPasswordScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+        </>
       ) : (
         <>
           <Stack.Screen name="MainTabs" component={MainTabNavigator} />
