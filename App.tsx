@@ -3,6 +3,7 @@ import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppNavigator } from './src/app/navigation';
+import { ChatStoreProvider } from './src/features/chats';
 import { AuthProvider, ThemeProvider, useTheme } from './src/providers';
 
 function ThemedStatusBar() {
@@ -19,8 +20,10 @@ function App() {
     <SafeAreaProvider>
       <ThemeProvider>
         <AuthProvider>
-          <ThemedStatusBar />
-          <AppNavigator />
+          <ChatStoreProvider>
+            <ThemedStatusBar />
+            <AppNavigator />
+          </ChatStoreProvider>
         </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>
