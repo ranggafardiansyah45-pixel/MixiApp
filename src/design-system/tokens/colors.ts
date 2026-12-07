@@ -10,38 +10,36 @@ export type ColorPalette = {
   border: string;
   divider: string;
   message: { outgoingTime: string };
+  bubble: {
+    mine: string;
+    mineText: string;
+    theirs: string;
+    theirsText: string;
+  };
   text: { primary: string; secondary: string; muted: string };
   status: { success: string; danger: string; warning: string };
 };
 
 export const colors: ColorPalette = {
-  primary: '#0A84FF',
-  secondary: '#64B5FF',
-  iceBlue: '#A9D8FF',
-  textOnPrimary: '#FFFFFF',
-
-  background: '#0B0E14',
-  surface: '#14181F',
-  surfaceElevated: '#1C222D',
-
-  glass: 'rgba(255, 255, 255, 0.10)',
-  border: 'rgba(255, 255, 255, 0.12)',
-  divider: 'rgba(255,255,255,0.07)',
-  message: {
-    outgoingTime: 'rgba(255,255,255,0.72)',
+  primary: '#9CC3F0',
+  secondary: '#6FA3DC',
+  iceBlue: '#D1E4F5',
+  textOnPrimary: '#0B1220',
+  background: '#101319',
+  surface: '#171C24',
+  surfaceElevated: '#1E2530',
+  glass: 'rgba(255, 255, 255, 0.08)',
+  border: '#292F39',
+  divider: 'rgba(255, 255, 255, 0.06)',
+  message: { outgoingTime: 'rgba(209, 228, 245, 0.70)' },
+  bubble: {
+    mine: '#25303F',
+    mineText: '#E6EAF0',
+    theirs: '#1D232D',
+    theirsText: '#E6EAF0',
   },
-
-  text: {
-    primary: '#E5E7EB',
-    secondary: '#A1AAB8',
-    muted: '#6B7280',
-  },
-
-  status: {
-    success: '#34C759',
-    danger: '#FF453A',
-    warning: '#FF9F0A',
-  },
+  text: { primary: '#E6EAF0', secondary: '#A3ADBB', muted: '#6B7585' },
+  status: { success: '#34C759', danger: '#FF453A', warning: '#FF9F0A' },
 };
 
 export const darkColors = colors;
