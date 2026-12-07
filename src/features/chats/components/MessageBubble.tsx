@@ -45,13 +45,13 @@ export function MessageBubble({
   const bubbleBg = deleted
     ? 'transparent'
     : mine
-    ? theme.colors.primary
-    : theme.colors.surfaceElevated;
+    ? theme.colors.bubble.mine
+    : theme.colors.bubble.theirs;
   const metaColor =
     mine && !deleted
       ? theme.colors.message.outgoingTime
       : theme.colors.text.muted;
-  const tickColor = message.status === 'read' ? '#8BE9FF' : metaColor;
+  const tickColor = message.status === 'read' ? theme.colors.primary : metaColor;
 
   const handleLongPress = () => {
     ref.current?.measureInWindow((x, y, width, height) => {
@@ -83,7 +83,7 @@ export function MessageBubble({
             {
               backgroundColor: bubbleBg,
               borderColor: theme.colors.border,
-              borderWidth: deleted || !mine ? 1 : 0,
+              borderWidth: 1,
             },
             mine ? styles.mineCorner : styles.theirCorner,
           ]}>
@@ -92,24 +92,20 @@ export function MessageBubble({
               style={[
                 styles.quote,
                 {
-                  borderLeftColor: mine
-                    ? theme.colors.textOnPrimary
-                    : theme.colors.primary,
-                  backgroundColor: mine
-                    ? 'rgba(255,255,255,0.16)'
-                    : theme.colors.primary + '14',
+                  borderLeftColor: theme.colors.primary,
+                  backgroundColor: theme.colors.primary + '1F',
                 },
               ]}>
               <AppText
                 variant="caption"
-                tone={mine ? 'onPrimary' : 'accent'}
+                tone="accent"
                 numberOfLines={1}
                 style={styles.bold}>
                 {replyTarget.isMine ? 'You' : peerName}
               </AppText>
               <AppText
                 variant="caption"
-                tone={mine ? 'onPrimary' : 'secondary'}
+                tone="secondary"
                 numberOfLines={1}>
                 {replyTarget.deleted ? 'Deleted message' : replyTarget.text}
               </AppText>
@@ -118,8 +114,17 @@ export function MessageBubble({
 
           <AppText
             variant="body"
-            tone={deleted ? 'muted' : mine ? 'onPrimary' : 'primary'}
-            style={deleted ? styles.italic : undefined}>
+            tone={deleted ? 'muted' : 'primary'}
+            style={[
+              deleted ? styles.italic : null,
+              deleted
+                ? null
+                : {
+                    color: mine
+                      ? theme.colors.bubble.mineText
+                      : theme.colors.bubble.theirsText,
+                  },
+            ]}>
             {deleted ? 'This message was deleted' : message.text}
           </AppText>
 
