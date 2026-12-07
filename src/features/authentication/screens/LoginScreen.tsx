@@ -5,7 +5,7 @@ import type { RootStackParamList } from '../../../app/navigation/types';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth, useTheme } from '../../../providers';
-import { AppText, Input } from '../../../design-system/components';
+import { AppText, Input, MixiLogo } from '../../../design-system/components';
 import { LiquidGlassView } from '../../../design-system/glass/GlassBase';
 import { GlassButton } from '../../../design-system/glass/GlassButton';
 
@@ -78,11 +78,9 @@ export function LoginScreen() {
       ]}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}>
-      <LiquidGlassView glassType="frosted" shape="panel" style={styles.logo}>
-        <AppText variant="heading" tone="accent">
-          MX
-        </AppText>
-      </LiquidGlassView>
+      <View style={styles.logo}>
+        <MixiLogo size={64} />
+      </View>
 
       <AppText variant="title">Welcome back</AppText>
       <AppText variant="body" tone="secondary" style={styles.subtitle}>
