@@ -12,6 +12,7 @@ import {
   StoryViewerScreen,
 } from '../../features/story';
 import { GroupInfoScreen, NewGroupScreen } from '../../features/groups';
+import { ActiveCallScreen } from '../../features/calls';
 import {
   LoginScreen,
   RegisterScreen,
@@ -61,6 +62,11 @@ export function RootStackNavigator() {
       ) : (
         <>
           <Stack.Screen name="MainTabs" component={MainTabNavigator} />
+          <Stack.Screen
+            name="ActiveCall"
+            component={ActiveCallScreen}
+            options={{ animation: 'fade', gestureEnabled: false }}
+          />
           <Stack.Screen
             name="NewGroup"
             component={NewGroupScreen}

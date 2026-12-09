@@ -3,6 +3,7 @@ import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppNavigator } from './src/app/navigation';
+import { CallProvider } from './src/features/calls';
 import { ChatStoreProvider } from './src/features/chats';
 import { FriendshipProvider } from './src/features/friendships';
 import { GroupProvider } from './src/features/groups';
@@ -27,8 +28,10 @@ function App() {
             <FriendshipProvider>
               <GroupProvider>
                 <StoryProvider>
-                  <ThemedStatusBar />
-                  <AppNavigator />
+                  <CallProvider>
+                    <ThemedStatusBar />
+                    <AppNavigator />
+                  </CallProvider>
                 </StoryProvider>
               </GroupProvider>
             </FriendshipProvider>

@@ -1,6 +1,8 @@
 import React from 'react';
+import { View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useTheme } from '../../providers';
+import { CallBanner } from '../../features/calls';
 import { ChatsScreen } from '../../features/chats/screens/ChatsScreen';
 import { StoryScreen } from '../../features/story/screens/StoryScreen';
 import { CallsScreen } from '../../features/calls/screens/CallsScreen';
@@ -14,18 +16,21 @@ export function MainTabNavigator() {
   const theme = useTheme();
 
   return (
-    <Tab.Navigator
-      initialRouteName="Chats"
-      tabBar={props => <GlassTabBar {...props} />}
-      screenOptions={{
-        headerShown: false,
-        sceneStyle: { backgroundColor: theme.colors.background },
-      }}
-    >
-      <Tab.Screen name="Chats" component={ChatsScreen} />
-      <Tab.Screen name="Story" component={StoryScreen} />
-      <Tab.Screen name="Call" component={CallsScreen} />
-      <Tab.Screen name="Profile" component={ProfileScreen} />
-    </Tab.Navigator>
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <CallBanner />
+      <Tab.Navigator
+        initialRouteName="Chats"
+        tabBar={props => <GlassTabBar {...props} />}
+        screenOptions={{
+          headerShown: false,
+          sceneStyle: { backgroundColor: theme.colors.background },
+        }}
+      >
+        <Tab.Screen name="Chats" component={ChatsScreen} />
+        <Tab.Screen name="Story" component={StoryScreen} />
+        <Tab.Screen name="Call" component={CallsScreen} />
+        <Tab.Screen name="Profile" component={ProfileScreen} />
+      </Tab.Navigator>
+    </View>
   );
 }

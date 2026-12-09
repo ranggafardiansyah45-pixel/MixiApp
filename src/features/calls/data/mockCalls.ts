@@ -1,0 +1,50 @@
+import type { CallRecord } from '../types';
+
+export const initialHistory: CallRecord[] = [
+  {
+    id: 'c1',
+    name: 'Rangga',
+    kind: 'voice',
+    direction: 'incoming',
+    result: 'missed',
+    time: '14.10',
+    duration: 0,
+  },
+  {
+    id: 'c2',
+    name: 'Sarah Amelia',
+    kind: 'video',
+    direction: 'outgoing',
+    result: 'completed',
+    time: '12.45',
+    duration: 754,
+  },
+  {
+    id: 'c3',
+    name: 'Mixi Group',
+    kind: 'voice',
+    direction: 'incoming',
+    result: 'completed',
+    time: '11.20',
+    duration: 1832,
+    participants: ['Rangga', 'Sarah Amelia', 'Dika Pratama'],
+  },
+  {
+    id: 'c4',
+    name: 'Dika Pratama',
+    kind: 'voice',
+    direction: 'outgoing',
+    result: 'cancelled',
+    time: 'Yesterday',
+    duration: 0,
+  },
+  {
+    id: 'c5',
+    name: 'Nayla Putri',
+    kind: 'video',
+    direction: 'incoming',
+    result: 'missed',
+    time: 'Yesterday',
+    duration: 0,
+  },
+];

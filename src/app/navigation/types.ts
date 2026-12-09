@@ -28,6 +28,7 @@ export type RootStackParamList = {
   StoryArchive: undefined;
   NewGroup: { groupId?: string } | undefined;
   GroupInfo: { groupId: string };
+  ActiveCall: undefined;
   ChatDetail: {
     conversationId: string;
     title: string;
