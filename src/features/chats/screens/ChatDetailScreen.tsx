@@ -478,7 +478,7 @@ export function ChatDetailScreen({ navigation, route }: Props) {
   return (
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior="padding">
       <View
         style={{
           paddingTop: insets.top + theme.spacing.sm,

@@ -23,6 +23,9 @@ export type RootStackParamList = {
   Settings: undefined;
   Requests: undefined;
   Friends: undefined;
+  StoryViewer: { userId: string };
+  CreateStory: undefined;
+  StoryArchive: undefined;
   ChatDetail: {
     conversationId: string;
     title: string;

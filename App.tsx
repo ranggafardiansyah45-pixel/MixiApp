@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppNavigator } from './src/app/navigation';
 import { ChatStoreProvider } from './src/features/chats';
 import { FriendshipProvider } from './src/features/friendships';
+import { StoryProvider } from './src/features/story';
 import { AuthProvider, ThemeProvider, useTheme } from './src/providers';
 
 function ThemedStatusBar() {
@@ -23,8 +24,10 @@ function App() {
         <AuthProvider>
           <ChatStoreProvider>
             <FriendshipProvider>
-              <ThemedStatusBar />
-              <AppNavigator />
+              <StoryProvider>
+                <ThemedStatusBar />
+                <AppNavigator />
+              </StoryProvider>
             </FriendshipProvider>
           </ChatStoreProvider>
         </AuthProvider>

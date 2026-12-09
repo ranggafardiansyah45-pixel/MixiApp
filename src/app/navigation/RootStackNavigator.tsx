@@ -7,6 +7,11 @@ import { NewChatScreen } from '../../features/contacts';
 import { SettingsScreen } from '../../features/settings';
 import { FriendsScreen, RequestsScreen } from '../../features/friendships';
 import {
+  CreateStoryScreen,
+  StoryArchiveScreen,
+  StoryViewerScreen,
+} from '../../features/story';
+import {
   LoginScreen,
   RegisterScreen,
   ResetPasswordScreen,
@@ -55,6 +60,21 @@ export function RootStackNavigator() {
       ) : (
         <>
           <Stack.Screen name="MainTabs" component={MainTabNavigator} />
+          <Stack.Screen
+            name="StoryViewer"
+            component={StoryViewerScreen}
+            options={{ animation: 'fade' }}
+          />
+          <Stack.Screen
+            name="CreateStory"
+            component={CreateStoryScreen}
+            options={{ animation: 'slide_from_bottom' }}
+          />
+          <Stack.Screen
+            name="StoryArchive"
+            component={StoryArchiveScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
           <Stack.Screen
             name="Requests"
             component={RequestsScreen}
