@@ -19,6 +19,7 @@ type Props = {
   preview?: boolean;
   onPress?: (message: Message) => void;
   onLongPress?: (message: Message, layout: BubbleLayout) => void;
+  onRetry?: (message: Message) => void;
 };
 
 const TICKS: Record<MessageStatus, string> = {
@@ -26,6 +27,7 @@ const TICKS: Record<MessageStatus, string> = {
   sent: '✓',
   delivered: '✓✓',
   read: '✓✓',
+  failed: '!',
 };
 
 export function MessageBubble({
@@ -36,22 +38,31 @@ export function MessageBubble({
   preview = false,
   onPress,
   onLongPress,
+  onRetry,
 }: Props) {
   const theme = useTheme();
   const ref = useRef<React.ComponentRef<typeof View>>(null);
   const mine = message.isMine;
   const deleted = message.deleted === true;
+  const failed = message.status === 'failed';
 
   const bubbleBg = deleted
     ? 'transparent'
     : mine
     ? theme.colors.bubble.mine
     : theme.colors.bubble.theirs;
+  const textColor = mine
+    ? theme.colors.bubble.mineText
+    : theme.colors.bubble.theirsText;
   const metaColor =
     mine && !deleted
       ? theme.colors.message.outgoingTime
       : theme.colors.text.muted;
-  const tickColor = message.status === 'read' ? theme.colors.primary : metaColor;
+  const tickColor = failed
+    ? theme.colors.status.danger
+    : message.status === 'read'
+    ? theme.colors.primary
+    : metaColor;
 
   const handleLongPress = () => {
     ref.current?.measureInWindow((x, y, width, height) => {
@@ -82,11 +93,19 @@ export function MessageBubble({
             styles.bubble,
             {
               backgroundColor: bubbleBg,
-              borderColor: theme.colors.border,
+              borderColor: failed
+                ? theme.colors.status.danger
+                : theme.colors.border,
               borderWidth: 1,
             },
             mine ? styles.mineCorner : styles.theirCorner,
           ]}>
+          {message.forwarded && !deleted ? (
+            <AppText variant="caption" tone="muted" style={styles.italic}>
+              ↪ Forwarded
+            </AppText>
+          ) : null}
+
           {replyTarget && !deleted ? (
             <View
               style={[
@@ -117,18 +136,19 @@ export function MessageBubble({
             tone={deleted ? 'muted' : 'primary'}
             style={[
               deleted ? styles.italic : null,
-              deleted
-                ? null
-                : {
-                    color: mine
-                      ? theme.colors.bubble.mineText
-                      : theme.colors.bubble.theirsText,
-                  },
+              deleted ? null : { color: textColor },
             ]}>
             {deleted ? 'This message was deleted' : message.text}
           </AppText>
 
           <View style={styles.meta}>
+            {message.pinned && !deleted ? (
+              <AppText
+                variant="caption"
+                style={[styles.metaText, { color: metaColor }]}>
+                📌
+              </AppText>
+            ) : null}
             {message.edited && !deleted ? (
               <AppText
                 variant="caption"
@@ -150,6 +170,20 @@ export function MessageBubble({
             ) : null}
           </View>
         </Pressable>
+
+        {failed ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onRetry?.(message)}
+            hitSlop={8}
+            style={styles.retry}>
+            <AppText
+              variant="caption"
+              style={{ color: theme.colors.status.danger }}>
+              Not sent · Tap to retry
+            </AppText>
+          </Pressable>
+        ) : null}
 
         {message.reactions && message.reactions.length > 0 && !deleted ? (
           <View
@@ -198,6 +232,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   metaText: { fontSize: 11, marginLeft: 6 },
+  retry: { marginTop: 4 },
   reactions: {
     marginTop: -6,
     borderWidth: 1,

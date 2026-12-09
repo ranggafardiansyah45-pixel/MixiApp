@@ -25,9 +25,19 @@ type Props = {
   onClose: () => void;
   onReact: (message: Message, emoji: string) => void;
   onReply: (message: Message) => void;
+  onForward: (message: Message) => void;
+  onPin: (message: Message) => void;
   onEdit: (message: Message) => void;
   onSelect: (message: Message) => void;
   onDelete: (message: Message) => void;
+};
+
+type Action = {
+  key: string;
+  icon: string;
+  label: string;
+  danger?: boolean;
+  run: () => void;
 };
 
 export function MessageContextMenu({
@@ -38,6 +48,8 @@ export function MessageContextMenu({
   onClose,
   onReact,
   onReply,
+  onForward,
+  onPin,
   onEdit,
   onSelect,
   onDelete,
@@ -53,25 +65,63 @@ export function MessageContextMenu({
 
   const mine = message.isMine;
   const deleted = message.deleted === true;
+  const failed = message.status === 'failed';
 
-  const actions: { key: string; icon: string; label: string; danger?: boolean; run: () => void }[] = [];
+  const actions: Action[] = [];
   if (!deleted) {
-    actions.push({ key: 'reply', icon: '↩', label: 'Reply', run: () => onReply(message) });
+    actions.push({
+      key: 'reply',
+      icon: '↩',
+      label: 'Reply',
+      run: () => onReply(message),
+    });
+    actions.push({
+      key: 'forward',
+      icon: '↪',
+      label: 'Forward',
+      run: () => onForward(message),
+    });
+    actions.push({
+      key: 'pin',
+      icon: '📌',
+      label: message.pinned ? 'Unpin' : 'Pin',
+      run: () => onPin(message),
+    });
   }
-  if (mine && !deleted) {
-    actions.push({ key: 'edit', icon: '✎', label: 'Edit', run: () => onEdit(message) });
+  if (mine && !deleted && !failed) {
+    actions.push({
+      key: 'edit',
+      icon: '✎',
+      label: 'Edit',
+      run: () => onEdit(message),
+    });
   }
-  actions.push({ key: 'select', icon: '☑', label: 'Select', run: () => onSelect(message) });
-  actions.push({ key: 'delete', icon: '🗑', label: 'Delete', danger: true, run: () => onDelete(message) });
+  actions.push({
+    key: 'select',
+    icon: '☑',
+    label: 'Select',
+    run: () => onSelect(message),
+  });
+  actions.push({
+    key: 'delete',
+    icon: '🗑',
+    label: 'Delete',
+    danger: true,
+    run: () => onDelete(message),
+  });
 
   const menuHeight = actions.length * ITEM_HEIGHT + 8;
-  const menuTop = Math.min(
-    layout.y + layout.height + 12,
-    screenHeight - menuHeight - insets.bottom - 12,
+  const menuTop = Math.max(
+    insets.top + 8,
+    Math.min(
+      layout.y + layout.height + 12,
+      screenHeight - menuHeight - insets.bottom - 12,
+    ),
   );
   const barTop = Math.max(insets.top + 8, layout.y - 64);
   const side = mine ? { right: 16 } : { left: 16 };
-  const dim = theme.mode === 'dark' ? 'rgba(0,0,0,0.55)' : 'rgba(30,20,40,0.38)';
+  const dim =
+    theme.mode === 'dark' ? 'rgba(0,0,0,0.55)' : 'rgba(30,20,40,0.38)';
 
   const finish = (fn: () => void) => () => {
     fn();

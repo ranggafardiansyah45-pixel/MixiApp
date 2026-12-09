@@ -1,4 +1,9 @@
-export type MessageStatus = 'sending' | 'sent' | 'delivered' | 'read';
+export type MessageStatus =
+  | 'sending'
+  | 'sent'
+  | 'delivered'
+  | 'read'
+  | 'failed';
 
 export type Message = {
   id: string;
@@ -9,5 +14,7 @@ export type Message = {
   replyToId?: string;
   edited?: boolean;
   deleted?: boolean;
+  pinned?: boolean;
+  forwarded?: boolean;
   reactions?: string[];
 };

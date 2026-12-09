@@ -3,6 +3,8 @@ import {
   Alert,
   FlatList,
   KeyboardAvoidingView,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Platform,
   Pressable,
   StyleSheet,
@@ -16,8 +18,11 @@ import { AppText, Avatar } from '../../../design-system/components';
 import { LiquidGlassView } from '../../../design-system/glass/GlassBase';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { useChatStore } from '../application/chatStore';
+import { ForwardSheet } from '../components/ForwardSheet';
 import { MessageBubble, BubbleLayout } from '../components/MessageBubble';
 import { MessageContextMenu } from '../components/MessageContextMenu';
+import { SwipeToReply } from '../components/SwipeToReply';
+import type { ChatItem } from '../types/chat';
 import type { Message, MessageStatus } from '../types/message';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ChatDetail'>;
@@ -64,9 +69,15 @@ export function ChatDetailScreen({ navigation, route }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [menu, setMenu] = useState<MenuState>(null);
+  const [forwarding, setForwarding] = useState<Message | null>(null);
   const [sentInRequest, setSentInRequest] = useState(0);
+  const [searching, setSearching] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [typing, setTyping] = useState(false);
+  const [showScrollDown, setShowScrollDown] = useState(false);
 
   const listRef = useRef<FlatList<Message>>(null);
+  const nearBottom = useRef(true);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const storeRef = useRef(store);
   storeRef.current = store;
@@ -103,11 +114,54 @@ export function ChatDetailScreen({ navigation, route }: Props) {
     return map;
   }, [messages]);
 
+  const searchTerm = searchQuery.trim().toLowerCase();
+  const visible = useMemo(() => {
+    if (searching && searchTerm) {
+      return messages.filter(
+        m => !m.deleted && m.text.toLowerCase().includes(searchTerm),
+      );
+    }
+    return messages;
+  }, [messages, searching, searchTerm]);
+
+  const pinnedMessage = useMemo(() => {
+    const list = messages.filter(m => m.pinned && !m.deleted);
+    return list.length > 0 ? list[list.length - 1] : undefined;
+  }, [messages]);
+
   const selectionMode = selectedIds.length > 0;
   const limitReached = isRequest && sentInRequest >= REQUEST_LIMIT;
 
   const setStatus = (id: string, status: MessageStatus) => {
     setMessages(prev => prev.map(m => (m.id === id ? { ...m, status } : m)));
+  };
+
+  const progress = (id: string, text: string, time: string, fail: boolean) => {
+    timers.current.push(
+      setTimeout(() => {
+        if (fail) {
+          setStatus(id, 'failed');
+          return;
+        }
+        setStatus(id, 'sent');
+        if (isRequest) {
+          return;
+        }
+        storeRef.current.recordMessage(
+          { id: conversationId, name: title, isGroup },
+          text,
+          time,
+        );
+        timers.current.push(setTimeout(() => setStatus(id, 'delivered'), 500));
+        timers.current.push(setTimeout(() => setTyping(true), 900));
+        timers.current.push(
+          setTimeout(() => {
+            setTyping(false);
+            setStatus(id, 'read');
+          }, 2200),
+        );
+      }, 500),
+    );
   };
 
   const handleSend = () => {
@@ -132,7 +186,7 @@ export function ChatDetailScreen({ navigation, route }: Props) {
       text,
       time,
       isMine: true,
-      status: 'sent',
+      status: 'sending',
       replyToId: replyingTo ? replyingTo.id : undefined,
     };
     setMessages(prev => [...prev, message]);
@@ -141,16 +195,13 @@ export function ChatDetailScreen({ navigation, route }: Props) {
 
     if (isRequest) {
       setSentInRequest(count => count + 1);
-      return;
     }
+    progress(id, text, time, text.toLowerCase().endsWith('#fail'));
+  };
 
-    storeRef.current.recordMessage(
-      { id: conversationId, name: title, isGroup },
-      text,
-      time,
-    );
-    timers.current.push(setTimeout(() => setStatus(id, 'delivered'), 900));
-    timers.current.push(setTimeout(() => setStatus(id, 'read'), 2200));
+  const handleRetry = (message: Message) => {
+    setStatus(message.id, 'sending');
+    progress(message.id, message.text, message.time, false);
   };
 
   const cancelContext = () => {
@@ -189,6 +240,25 @@ export function ChatDetailScreen({ navigation, route }: Props) {
     );
   };
 
+  const togglePinMessage = (message: Message) => {
+    setMessages(prev =>
+      prev.map(m => (m.id === message.id ? { ...m, pinned: !m.pinned } : m)),
+    );
+  };
+
+  const forwardTo = (chat: ChatItem) => {
+    if (!forwarding) {
+      return;
+    }
+    storeRef.current.recordMessage(
+      { id: chat.id, name: chat.name, isGroup: chat.isGroup },
+      '↪ ' + forwarding.text,
+      nowTime(),
+    );
+    setForwarding(null);
+    Alert.alert('Forwarded', 'Message forwarded to ' + chat.name + '.');
+  };
+
   const deleteMessages = (ids: string[]) => {
     setMessages(prev =>
       prev.flatMap(m => {
@@ -200,6 +270,7 @@ export function ChatDetailScreen({ navigation, route }: Props) {
             {
               ...m,
               deleted: true,
+              pinned: false,
               reactions: [],
               replyToId: undefined,
             },
@@ -232,6 +303,24 @@ export function ChatDetailScreen({ navigation, route }: Props) {
       return;
     }
     setMenu({ message, layout });
+  };
+
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    const distance =
+      contentSize.height - layoutMeasurement.height - contentOffset.y;
+    const far = distance > 240;
+    nearBottom.current = !far;
+    setShowScrollDown(far);
+  };
+
+  const scrollToLatest = () => {
+    listRef.current?.scrollToEnd({ animated: true });
+  };
+
+  const closeSearch = () => {
+    setSearching(false);
+    setSearchQuery('');
   };
 
   const header = selectionMode ? (
@@ -276,12 +365,70 @@ export function ChatDetailScreen({ navigation, route }: Props) {
         <AppText variant="heading" numberOfLines={1}>
           {title}
         </AppText>
-        <AppText variant="caption" tone="muted">
-          {isRequest ? 'Message request' : isGroup ? 'Group' : 'Online'}
+        <AppText variant="caption" tone={typing ? 'accent' : 'muted'}>
+          {typing
+            ? 'typing…'
+            : isRequest
+            ? 'Message request'
+            : isGroup
+            ? 'Group'
+            : 'Online'}
         </AppText>
       </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Search in chat"
+        onPress={() => setSearching(true)}
+        hitSlop={12}>
+        <AppText variant="heading">🔍</AppText>
+      </Pressable>
     </View>
   );
+
+  const searchBar = searching ? (
+    <View style={styles.searchRow}>
+      <LiquidGlassView
+        glassType="regular"
+        shape="pill"
+        style={styles.searchGlass}>
+        <TextInput
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Search in chat"
+          placeholderTextColor={theme.colors.text.muted}
+          autoFocus
+          autoCapitalize="none"
+          style={[styles.searchInput, { color: theme.colors.text.primary }]}
+        />
+      </LiquidGlassView>
+      <Pressable accessibilityRole="button" onPress={closeSearch} hitSlop={12}>
+        <AppText variant="body" tone="accent" style={styles.bold}>
+          Cancel
+        </AppText>
+      </Pressable>
+    </View>
+  ) : null;
+
+  const pinnedBanner =
+    pinnedMessage && !searching ? (
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => listRef.current?.scrollToItem({ item: pinnedMessage })}
+        style={[
+          styles.pinned,
+          {
+            backgroundColor: theme.colors.surfaceElevated,
+            borderLeftColor: theme.colors.primary,
+          },
+        ]}>
+        <AppText variant="caption" tone="accent" style={styles.bold}>
+          📌 Pinned message
+        </AppText>
+        <AppText variant="caption" tone="secondary" numberOfLines={1}>
+          {pinnedMessage.text}
+        </AppText>
+      </Pressable>
+    ) : null;
 
   const requestBanner = isRequest ? (
     <LiquidGlassView glassType="regular" shape="card" style={styles.banner}>
@@ -341,30 +488,69 @@ export function ChatDetailScreen({ navigation, route }: Props) {
         {header}
       </View>
 
+      {searchBar}
+      {pinnedBanner}
       {requestBanner}
 
-      <FlatList
-        ref={listRef}
-        data={messages}
-        extraData={selectedIds}
-        keyExtractor={item => item.id}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.list}
-        onContentSizeChange={() =>
-          listRef.current?.scrollToEnd({ animated: true })
-        }
-        renderItem={({ item }) => (
-          <MessageBubble
-            message={item}
-            replyTarget={item.replyToId ? byId.get(item.replyToId) : undefined}
-            peerName={title}
-            selected={selectedIds.includes(item.id)}
-            onPress={handlePress}
-            onLongPress={handleLongPress}
-          />
-        )}
-      />
+      <View style={styles.flex}>
+        <FlatList
+          ref={listRef}
+          data={visible}
+          extraData={selectedIds}
+          keyExtractor={item => item.id}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.list}
+          onScroll={onScroll}
+          scrollEventThrottle={100}
+          onScrollToIndexFailed={() => {}}
+          onContentSizeChange={() => {
+            if (!searching && nearBottom.current) {
+              listRef.current?.scrollToEnd({ animated: true });
+            }
+          }}
+          ListEmptyComponent={
+            searching && searchTerm ? (
+              <AppText variant="body" tone="muted" style={styles.empty}>
+                No messages found
+              </AppText>
+            ) : undefined
+          }
+          renderItem={({ item }) => (
+            <SwipeToReply
+              enabled={!selectionMode && !item.deleted && !searching}
+              onReply={() => startReply(item)}>
+              <MessageBubble
+                message={item}
+                replyTarget={
+                  item.replyToId ? byId.get(item.replyToId) : undefined
+                }
+                peerName={title}
+                selected={selectedIds.includes(item.id)}
+                onPress={handlePress}
+                onLongPress={handleLongPress}
+                onRetry={handleRetry}
+              />
+            </SwipeToReply>
+          )}
+        />
+        {showScrollDown ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Scroll to latest"
+            onPress={scrollToLatest}
+            style={styles.scrollDown}>
+            <LiquidGlassView
+              glassType="frosted"
+              shape="circle"
+              style={styles.scrollDownInner}>
+              <AppText variant="heading" tone="accent">
+                ↓
+              </AppText>
+            </LiquidGlassView>
+          </Pressable>
+        ) : null}
+      </View>
 
       <View
         style={{
@@ -448,9 +634,19 @@ export function ChatDetailScreen({ navigation, route }: Props) {
           onClose={() => setMenu(null)}
           onReact={react}
           onReply={startReply}
+          onForward={m => setForwarding(m)}
+          onPin={togglePinMessage}
           onEdit={startEdit}
           onSelect={m => setSelectedIds([m.id])}
           onDelete={m => deleteMessages([m.id])}
+        />
+      ) : null}
+
+      {forwarding ? (
+        <ForwardSheet
+          message={forwarding}
+          onClose={() => setForwarding(null)}
+          onForward={forwardTo}
         />
       ) : null}
     </KeyboardAvoidingView>
@@ -462,6 +658,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   bold: { fontWeight: '700' },
   center: { textAlign: 'center' },
+  empty: { textAlign: 'center', marginTop: 40 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -471,8 +668,31 @@ const styles = StyleSheet.create({
   headerSide: { width: 28, alignItems: 'flex-start' },
   headerCenter: { flex: 1, textAlign: 'center' },
   headerText: { flex: 1, marginLeft: 10 },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingTop: 10,
+  },
+  searchGlass: { flex: 1, height: 42, marginRight: 12, justifyContent: 'center' },
+  searchInput: { paddingHorizontal: 16, paddingVertical: 0, fontSize: 15 },
+  pinned: {
+    marginHorizontal: 12,
+    marginTop: 10,
+    borderLeftWidth: 3,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
   banner: { marginHorizontal: 12, marginTop: 10, padding: 12 },
   list: { paddingVertical: 10 },
+  scrollDown: { position: 'absolute', right: 16, bottom: 12 },
+  scrollDownInner: {
+    width: 42,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   contextBar: {
     flexDirection: 'row',
     alignItems: 'center',
