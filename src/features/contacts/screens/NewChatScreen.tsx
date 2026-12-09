@@ -56,7 +56,7 @@ export function NewChatScreen() {
       icon: '👥',
       title: 'New Group',
       badge: 0,
-      onPress: () => soon('New Group'),
+      onPress: () => navigation.navigate('NewGroup'),
     },
     {
       key: 'username',

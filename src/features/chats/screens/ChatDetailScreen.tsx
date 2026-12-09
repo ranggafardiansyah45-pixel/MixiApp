@@ -18,6 +18,7 @@ import { AppText, Avatar } from '../../../design-system/components';
 import { LiquidGlassView } from '../../../design-system/glass/GlassBase';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { useChatStore } from '../application/chatStore';
+import { useGroups } from '../../groups';
 import { ForwardSheet } from '../components/ForwardSheet';
 import { MessageBubble, BubbleLayout } from '../components/MessageBubble';
 import { MessageContextMenu } from '../components/MessageContextMenu';
@@ -46,6 +47,30 @@ const initialMessages: Message[] = [
   },
 ];
 
+const groupMessages: Message[] = [
+  {
+    id: 'g1',
+    text: 'Welcome to the group!',
+    time: '12.01',
+    isMine: false,
+    sender: 'Rangga',
+  },
+  {
+    id: 'g2',
+    text: "Who is joining tonight?",
+    time: '12.10',
+    isMine: false,
+    sender: 'Sarah Amelia',
+  },
+  {
+    id: 'g3',
+    text: "Let's go!",
+    time: '12.20',
+    isMine: false,
+    sender: 'Rangga',
+  },
+];
+
 function nowTime() {
   const d = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -60,9 +85,18 @@ export function ChatDetailScreen({ navigation, route }: Props) {
   const { conversationId, title, isGroup, isRequest = false } = route.params;
   const store = useChatStore();
   const existing = store.chats.find(chat => chat.id === conversationId);
+  const groupStore = useGroups();
+  const group = isGroup ? groupStore.getGroup(conversationId) : undefined;
+  const hasLeft = Boolean(group && group.left);
 
   const [messages, setMessages] = useState<Message[]>(
-    isRequest || !existing ? [] : initialMessages,
+    isRequest || !existing
+      ? []
+      : isGroup
+      ? conversationId === '3'
+        ? groupMessages
+        : []
+      : initialMessages,
   );
   const [draft, setDraft] = useState(existing ? existing.draft : '');
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
@@ -323,6 +357,12 @@ export function ChatDetailScreen({ navigation, route }: Props) {
     setSearchQuery('');
   };
 
+  const openInfo = () => {
+    if (isGroup && group) {
+      navigation.navigate('GroupInfo', { groupId: group.id });
+    }
+  };
+
   const header = selectionMode ? (
     <View style={styles.header}>
       <Pressable
@@ -360,8 +400,12 @@ export function ChatDetailScreen({ navigation, route }: Props) {
           ‹
         </AppText>
       </Pressable>
-      <Avatar name={title} size={40} />
-      <View style={styles.headerText}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={openInfo}
+        style={styles.headerInfo}>
+        <Avatar name={title} size={40} />
+        <View style={styles.headerText}>
         <AppText variant="heading" numberOfLines={1}>
           {title}
         </AppText>
@@ -371,10 +415,13 @@ export function ChatDetailScreen({ navigation, route }: Props) {
             : isRequest
             ? 'Message request'
             : isGroup
-            ? 'Group'
+            ? group
+              ? group.members.length + ' members'
+              : 'Group'
             : 'Online'}
         </AppText>
-      </View>
+        </View>
+      </Pressable>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Search in chat"
@@ -473,7 +520,7 @@ export function ChatDetailScreen({ navigation, route }: Props) {
       </View>
     ) : null;
 
-  const canSend = draft.trim().length > 0 && !limitReached;
+  const canSend = draft.trim().length > 0 && !limitReached && !hasLeft;
 
   return (
     <KeyboardAvoidingView
@@ -559,11 +606,14 @@ export function ChatDetailScreen({ navigation, route }: Props) {
           paddingBottom: Math.max(insets.bottom, 10),
         }}>
         {contextBar}
-        {limitReached ? (
+        {limitReached || hasLeft ? (
           <LiquidGlassView glassType="regular" shape="card" style={styles.limitBox}>
             <AppText variant="caption" tone="secondary" style={styles.center}>
-              Message limit reached. You can continue after {title} accepts
-              your request.
+              {hasLeft
+                ? 'You left this group.'
+                : 'Message limit reached. You can continue after ' +
+                  title +
+                  ' accepts your request.'}
             </AppText>
           </LiquidGlassView>
         ) : (
@@ -666,6 +716,7 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   headerSide: { width: 28, alignItems: 'flex-start' },
+  headerInfo: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   headerCenter: { flex: 1, textAlign: 'center' },
   headerText: { flex: 1, marginLeft: 10 },
   searchRow: {

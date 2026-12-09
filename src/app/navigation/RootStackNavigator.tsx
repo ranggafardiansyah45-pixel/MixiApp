@@ -11,6 +11,7 @@ import {
   StoryArchiveScreen,
   StoryViewerScreen,
 } from '../../features/story';
+import { GroupInfoScreen, NewGroupScreen } from '../../features/groups';
 import {
   LoginScreen,
   RegisterScreen,
@@ -60,6 +61,16 @@ export function RootStackNavigator() {
       ) : (
         <>
           <Stack.Screen name="MainTabs" component={MainTabNavigator} />
+          <Stack.Screen
+            name="NewGroup"
+            component={NewGroupScreen}
+            options={{ animation: 'slide_from_bottom' }}
+          />
+          <Stack.Screen
+            name="GroupInfo"
+            component={GroupInfoScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
           <Stack.Screen
             name="StoryViewer"
             component={StoryViewerScreen}

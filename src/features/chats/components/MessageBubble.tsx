@@ -131,6 +131,12 @@ export function MessageBubble({
             </View>
           ) : null}
 
+          {!mine && message.sender && !deleted ? (
+            <AppText variant="caption" tone="accent" style={styles.bold}>
+              {message.sender}
+            </AppText>
+          ) : null}
+
           <AppText
             variant="body"
             tone={deleted ? 'muted' : 'primary'}

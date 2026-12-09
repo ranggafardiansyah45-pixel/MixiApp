@@ -26,6 +26,8 @@ export type RootStackParamList = {
   StoryViewer: { userId: string };
   CreateStory: undefined;
   StoryArchive: undefined;
+  NewGroup: { groupId?: string } | undefined;
+  GroupInfo: { groupId: string };
   ChatDetail: {
     conversationId: string;
     title: string;

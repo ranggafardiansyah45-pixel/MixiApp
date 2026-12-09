@@ -16,5 +16,6 @@ export type Message = {
   deleted?: boolean;
   pinned?: boolean;
   forwarded?: boolean;
+  sender?: string;
   reactions?: string[];
 };

@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppNavigator } from './src/app/navigation';
 import { ChatStoreProvider } from './src/features/chats';
 import { FriendshipProvider } from './src/features/friendships';
+import { GroupProvider } from './src/features/groups';
 import { StoryProvider } from './src/features/story';
 import { AuthProvider, ThemeProvider, useTheme } from './src/providers';
 
@@ -24,10 +25,12 @@ function App() {
         <AuthProvider>
           <ChatStoreProvider>
             <FriendshipProvider>
-              <StoryProvider>
-                <ThemedStatusBar />
-                <AppNavigator />
-              </StoryProvider>
+              <GroupProvider>
+                <StoryProvider>
+                  <ThemedStatusBar />
+                  <AppNavigator />
+                </StoryProvider>
+              </GroupProvider>
             </FriendshipProvider>
           </ChatStoreProvider>
         </AuthProvider>
