@@ -15,11 +15,14 @@ import { useTheme } from '../../../providers';
 import { AppText, Avatar } from '../../../design-system/components';
 import { LiquidGlassView } from '../../../design-system/glass/GlassBase';
 import type { RootStackParamList } from '../../../app/navigation/types';
+import { useChatStore } from '../application/chatStore';
 import { MessageBubble, BubbleLayout } from '../components/MessageBubble';
 import { MessageContextMenu } from '../components/MessageContextMenu';
 import type { Message, MessageStatus } from '../types/message';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ChatDetail'>;
+
+const REQUEST_LIMIT = 3;
 
 const initialMessages: Message[] = [
   { id: '1', text: 'Hey, how are you?', time: '14.28', isMine: false },
@@ -49,17 +52,43 @@ type MenuState = { message: Message; layout: BubbleLayout } | null;
 export function ChatDetailScreen({ navigation, route }: Props) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { title, isGroup } = route.params;
+  const { conversationId, title, isGroup, isRequest = false } = route.params;
+  const store = useChatStore();
+  const existing = store.chats.find(chat => chat.id === conversationId);
 
-  const [messages, setMessages] = useState<Message[]>(initialMessages);
-  const [draft, setDraft] = useState('');
+  const [messages, setMessages] = useState<Message[]>(
+    isRequest || !existing ? [] : initialMessages,
+  );
+  const [draft, setDraft] = useState(existing ? existing.draft : '');
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [menu, setMenu] = useState<MenuState>(null);
+  const [sentInRequest, setSentInRequest] = useState(0);
 
   const listRef = useRef<FlatList<Message>>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const storeRef = useRef(store);
+  storeRef.current = store;
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const editingRef = useRef<string | null>(editingId);
+  editingRef.current = editingId;
+
+  useEffect(() => {
+    if (!isRequest) {
+      storeRef.current.markRead(conversationId);
+    }
+  }, [conversationId, isRequest]);
+
+  useEffect(() => {
+    return () => {
+      if (!isRequest) {
+        const value = editingRef.current ? '' : draftRef.current;
+        storeRef.current.setDraft(conversationId, value);
+      }
+    };
+  }, [conversationId, isRequest]);
 
   useEffect(() => {
     const pending = timers.current;
@@ -75,6 +104,7 @@ export function ChatDetailScreen({ navigation, route }: Props) {
   }, [messages]);
 
   const selectionMode = selectedIds.length > 0;
+  const limitReached = isRequest && sentInRequest >= REQUEST_LIMIT;
 
   const setStatus = (id: string, status: MessageStatus) => {
     setMessages(prev => prev.map(m => (m.id === id ? { ...m, status } : m)));
@@ -82,7 +112,7 @@ export function ChatDetailScreen({ navigation, route }: Props) {
 
   const handleSend = () => {
     const text = draft.trim();
-    if (!text) {
+    if (!text || limitReached) {
       return;
     }
 
@@ -96,10 +126,11 @@ export function ChatDetailScreen({ navigation, route }: Props) {
     }
 
     const id = String(Date.now());
+    const time = nowTime();
     const message: Message = {
       id,
       text,
-      time: nowTime(),
+      time,
       isMine: true,
       status: 'sent',
       replyToId: replyingTo ? replyingTo.id : undefined,
@@ -108,6 +139,16 @@ export function ChatDetailScreen({ navigation, route }: Props) {
     setDraft('');
     setReplyingTo(null);
 
+    if (isRequest) {
+      setSentInRequest(count => count + 1);
+      return;
+    }
+
+    storeRef.current.recordMessage(
+      { id: conversationId, name: title, isGroup },
+      text,
+      time,
+    );
     timers.current.push(setTimeout(() => setStatus(id, 'delivered'), 900));
     timers.current.push(setTimeout(() => setStatus(id, 'read'), 2200));
   };
@@ -236,11 +277,24 @@ export function ChatDetailScreen({ navigation, route }: Props) {
           {title}
         </AppText>
         <AppText variant="caption" tone="muted">
-          {isGroup ? 'Group' : 'Online'}
+          {isRequest ? 'Message request' : isGroup ? 'Group' : 'Online'}
         </AppText>
       </View>
     </View>
   );
+
+  const requestBanner = isRequest ? (
+    <LiquidGlassView glassType="regular" shape="card" style={styles.banner}>
+      <AppText variant="caption" tone="accent" style={styles.bold}>
+        Message request
+      </AppText>
+      <AppText variant="caption" tone="secondary">
+        {title} has not accepted yet. You can send{' '}
+        {Math.max(0, REQUEST_LIMIT - sentInRequest)} more text message(s).
+        Media and calls are not allowed.
+      </AppText>
+    </LiquidGlassView>
+  ) : null;
 
   const contextBar =
     replyingTo || editingId ? (
@@ -272,7 +326,7 @@ export function ChatDetailScreen({ navigation, route }: Props) {
       </View>
     ) : null;
 
-  const canSend = draft.trim().length > 0;
+  const canSend = draft.trim().length > 0 && !limitReached;
 
   return (
     <KeyboardAvoidingView
@@ -286,6 +340,8 @@ export function ChatDetailScreen({ navigation, route }: Props) {
         }}>
         {header}
       </View>
+
+      {requestBanner}
 
       <FlatList
         ref={listRef}
@@ -317,57 +373,68 @@ export function ChatDetailScreen({ navigation, route }: Props) {
           paddingBottom: Math.max(insets.bottom, 10),
         }}>
         {contextBar}
-        <View style={styles.composerRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Attach"
-            onPress={() =>
-              Alert.alert(
-                'Attachment',
-                'The media picker will be connected in the Media module.',
-              )
-            }>
+        {limitReached ? (
+          <LiquidGlassView glassType="regular" shape="card" style={styles.limitBox}>
+            <AppText variant="caption" tone="secondary" style={styles.center}>
+              Message limit reached. You can continue after {title} accepts
+              your request.
+            </AppText>
+          </LiquidGlassView>
+        ) : (
+          <View style={styles.composerRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Attach"
+              onPress={() =>
+                Alert.alert(
+                  'Attachment',
+                  isRequest
+                    ? 'Media is not allowed until your request is accepted.'
+                    : 'The media picker will be connected in the Media module.',
+                )
+              }>
+              <LiquidGlassView
+                glassType="regular"
+                shape="circle"
+                style={styles.circle}>
+                <AppText variant="heading" tone="accent">
+                  +
+                </AppText>
+              </LiquidGlassView>
+            </Pressable>
+
             <LiquidGlassView
               glassType="regular"
-              shape="circle"
-              style={styles.circle}>
-              <AppText variant="heading" tone="accent">
-                +
-              </AppText>
+              shape="pill"
+              style={styles.inputGlass}>
+              <TextInput
+                value={draft}
+                onChangeText={setDraft}
+                placeholder="Message"
+                placeholderTextColor={theme.colors.text.muted}
+                multiline
+                style={[styles.input, { color: theme.colors.text.primary }]}
+              />
             </LiquidGlassView>
-          </Pressable>
 
-          <LiquidGlassView
-            glassType="regular"
-            shape="pill"
-            style={styles.inputGlass}>
-            <TextInput
-              value={draft}
-              onChangeText={setDraft}
-              placeholder="Message"
-              placeholderTextColor={theme.colors.text.muted}
-              multiline
-              style={[styles.input, { color: theme.colors.text.primary }]}
-            />
-          </LiquidGlassView>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Send"
-            disabled={!canSend}
-            onPress={handleSend}
-            style={[
-              styles.circle,
-              {
-                backgroundColor: theme.colors.primary,
-                opacity: canSend ? 1 : 0.45,
-              },
-            ]}>
-            <AppText variant="heading" tone="onPrimary">
-              {editingId ? '✓' : '➤'}
-            </AppText>
-          </Pressable>
-        </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Send"
+              disabled={!canSend}
+              onPress={handleSend}
+              style={[
+                styles.circle,
+                {
+                  backgroundColor: theme.colors.primary,
+                  opacity: canSend ? 1 : 0.45,
+                },
+              ]}>
+              <AppText variant="heading" tone="onPrimary">
+                {editingId ? '✓' : '➤'}
+              </AppText>
+            </Pressable>
+          </View>
+        )}
       </View>
 
       {menu ? (
@@ -394,6 +461,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
   bold: { fontWeight: '700' },
+  center: { textAlign: 'center' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -403,6 +471,7 @@ const styles = StyleSheet.create({
   headerSide: { width: 28, alignItems: 'flex-start' },
   headerCenter: { flex: 1, textAlign: 'center' },
   headerText: { flex: 1, marginLeft: 10 },
+  banner: { marginHorizontal: 12, marginTop: 10, padding: 12 },
   list: { paddingVertical: 10 },
   contextBar: {
     flexDirection: 'row',
@@ -413,6 +482,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     marginBottom: 8,
   },
+  limitBox: { padding: 14 },
   composerRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',

@@ -25,6 +25,7 @@ export type RootStackParamList = {
     conversationId: string;
     title: string;
     isGroup: boolean;
+    isRequest?: boolean;
   };
 };
 

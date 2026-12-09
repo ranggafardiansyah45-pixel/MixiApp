@@ -12,8 +12,17 @@ type Action =
   | { type: 'toggleMute'; id: string }
   | { type: 'toggleArchive'; id: string }
   | { type: 'toggleUnread'; id: string }
+  | { type: 'markRead'; id: string }
   | { type: 'delete'; id: string }
-  | { type: 'setDraft'; id: string; draft: string };
+  | { type: 'setDraft'; id: string; draft: string }
+  | {
+      type: 'record';
+      id: string;
+      name: string;
+      isGroup: boolean;
+      message: string;
+      time: string;
+    };
 
 function reducer(state: ChatItem[], action: Action): ChatItem[] {
   switch (action.type) {
@@ -43,14 +52,46 @@ function reducer(state: ChatItem[], action: Action): ChatItem[] {
           ? { ...chat, unread: 0, markedUnread: false }
           : { ...chat, markedUnread: true };
       });
+    case 'markRead':
+      return state.map(chat =>
+        chat.id === action.id
+          ? { ...chat, unread: 0, markedUnread: false }
+          : chat,
+      );
     case 'setDraft':
       return state.map(chat =>
         chat.id === action.id ? { ...chat, draft: action.draft } : chat,
       );
+    case 'record': {
+      const exists = state.some(chat => chat.id === action.id);
+      if (exists) {
+        return state.map(chat =>
+          chat.id === action.id
+            ? { ...chat, message: action.message, time: action.time, draft: '' }
+            : chat,
+        );
+      }
+      const created: ChatItem = {
+        id: action.id,
+        name: action.name,
+        message: action.message,
+        time: action.time,
+        unread: 0,
+        isGroup: action.isGroup,
+        pinned: false,
+        muted: false,
+        archived: false,
+        markedUnread: false,
+        draft: '',
+      };
+      return [created, ...state];
+    }
     default:
       return state;
   }
 }
+
+type ChatRef = { id: string; name: string; isGroup: boolean };
 
 type ChatStoreValue = {
   chats: ChatItem[];
@@ -58,8 +99,10 @@ type ChatStoreValue = {
   toggleMute: (id: string) => void;
   toggleArchive: (id: string) => void;
   toggleUnread: (id: string) => void;
+  markRead: (id: string) => void;
   deleteChat: (id: string) => void;
   setDraft: (id: string, draft: string) => void;
+  recordMessage: (chat: ChatRef, message: string, time: string) => void;
 };
 
 const ChatStoreContext = createContext<ChatStoreValue | undefined>(undefined);
@@ -78,8 +121,18 @@ export function ChatStoreProvider({ children }: Props) {
       toggleMute: id => dispatch({ type: 'toggleMute', id }),
       toggleArchive: id => dispatch({ type: 'toggleArchive', id }),
       toggleUnread: id => dispatch({ type: 'toggleUnread', id }),
+      markRead: id => dispatch({ type: 'markRead', id }),
       deleteChat: id => dispatch({ type: 'delete', id }),
       setDraft: (id, draft) => dispatch({ type: 'setDraft', id, draft }),
+      recordMessage: (chat, message, time) =>
+        dispatch({
+          type: 'record',
+          id: chat.id,
+          name: chat.name,
+          isGroup: chat.isGroup,
+          message,
+          time,
+        }),
     }),
     [chats],
   );

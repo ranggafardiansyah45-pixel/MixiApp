@@ -3,3 +3,10 @@ export type Contact = {
   name: string;
   status: string;
 };
+
+export type DirectoryUser = {
+  id: string;
+  name: string;
+  username: string;
+  phone: string;
+};

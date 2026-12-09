@@ -14,7 +14,7 @@ import { LiquidGlassView } from '../../../design-system/glass/GlassBase';
 import type { ChatsScreenNavigationProp } from '../../../app/navigation/types';
 import { useChatStore } from '../application/chatStore';
 import { ChatActionSheet } from '../components/ChatActionSheet';
-import { ChatListItem } from '../components/ChatListItem';
+import { ChatRow } from '../components/ChatRow';
 import { StoriesRow } from '../components/StoriesRow';
 import type { ChatItem } from '../types/chat';
 
@@ -193,7 +193,7 @@ export function ChatsScreen() {
           </AppText>
         }
         renderItem={({ item }) => (
-          <ChatListItem chat={item} onPress={openChat} onLongPress={openMenu} />
+          <ChatRow chat={item} onPress={openChat} onLongPress={openMenu} />
         )}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}

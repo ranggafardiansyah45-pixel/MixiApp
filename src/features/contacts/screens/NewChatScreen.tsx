@@ -12,10 +12,13 @@ import {
 } from '../../../design-system/components';
 import { LiquidGlassView } from '../../../design-system/glass/GlassBase';
 import type { RootStackParamList } from '../../../app/navigation/types';
+import { useChatStore } from '../../chats';
 import { mockContacts } from '../data/mockContacts';
-import type { Contact } from '../types';
+import { mockDirectory } from '../data/mockDirectory';
+import type { Contact, DirectoryUser } from '../types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
+type FriendState = 'none' | 'pending';
 
 const actions = [
   { key: 'group', icon: '👥', title: 'New Group' },
@@ -28,22 +31,57 @@ export function NewChatScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
+  const { chats } = useChatStore();
   const [query, setQuery] = useState('');
+  const [friendStates, setFriendStates] = useState<Record<string, FriendState>>(
+    {},
+  );
+
+  const q = query.trim().toLowerCase().replace(/^@/, '');
 
   const contacts = useMemo(() => {
-    const q = query.trim().toLowerCase();
     const list = q
       ? mockContacts.filter(c => c.name.toLowerCase().includes(q))
       : mockContacts;
     return [...list].sort((a, b) => a.name.localeCompare(b.name));
-  }, [query]);
+  }, [q]);
+
+  const people = useMemo(() => {
+    if (q.length < 2) {
+      return [];
+    }
+    const digits = q.replace(/\D/g, '');
+    return mockDirectory.filter(
+      u =>
+        u.name.toLowerCase().includes(q) ||
+        u.username.toLowerCase().includes(q) ||
+        (digits.length >= 3 && u.phone.replace(/\D/g, '').includes(digits)),
+    );
+  }, [q]);
 
   const openChat = (contact: Contact) => {
+    const existing = chats.find(chat => chat.name === contact.name);
     navigation.navigate('ChatDetail', {
-      conversationId: contact.id,
+      conversationId: existing ? existing.id : contact.id,
       title: contact.name,
       isGroup: false,
     });
+  };
+
+  const sendMessageRequest = (user: DirectoryUser) => {
+    navigation.navigate('ChatDetail', {
+      conversationId: 'req-' + user.id,
+      title: user.name,
+      isGroup: false,
+      isRequest: true,
+    });
+  };
+
+  const toggleFriend = (user: DirectoryUser) => {
+    setFriendStates(prev => ({
+      ...prev,
+      [user.id]: prev[user.id] === 'pending' ? 'none' : 'pending',
+    }));
   };
 
   const header = (
@@ -51,7 +89,7 @@ export function NewChatScreen() {
       <Input
         value={query}
         onChangeText={setQuery}
-        placeholder="Search name or username"
+        placeholder="Search name, @username or phone"
         autoCapitalize="none"
         containerStyle={{ marginBottom: theme.spacing.base }}
       />
@@ -90,6 +128,73 @@ export function NewChatScreen() {
     </View>
   );
 
+  const footer =
+    people.length > 0 ? (
+      <View>
+        <AppText
+          variant="caption"
+          tone="muted"
+          style={{
+            marginTop: theme.spacing.lg,
+            marginBottom: theme.spacing.sm,
+          }}>
+          OTHER PEOPLE
+        </AppText>
+        {people.map(user => {
+          const pending = friendStates[user.id] === 'pending';
+          return (
+            <View key={user.id}>
+              <View style={styles.row}>
+                <Avatar name={user.name} size={46} />
+                <View style={styles.contactText}>
+                  <AppText variant="body" numberOfLines={1}>
+                    {user.name}
+                  </AppText>
+                  <AppText variant="caption" tone="muted" numberOfLines={1}>
+                    @{user.username}
+                  </AppText>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => toggleFriend(user)}
+                  style={[
+                    styles.pill,
+                    {
+                      borderColor: pending
+                        ? theme.colors.border
+                        : theme.colors.primary,
+                      backgroundColor: pending
+                        ? 'transparent'
+                        : theme.colors.primary + '26',
+                    },
+                  ]}>
+                  <AppText
+                    variant="caption"
+                    tone={pending ? 'secondary' : 'accent'}
+                    style={styles.bold}>
+                    {pending ? 'Pending' : 'Add Friend'}
+                  </AppText>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => sendMessageRequest(user)}
+                  style={[
+                    styles.pill,
+                    styles.pillGap,
+                    { borderColor: theme.colors.border },
+                  ]}>
+                  <AppText variant="caption" tone="secondary" style={styles.bold}>
+                    Message
+                  </AppText>
+                </Pressable>
+              </View>
+              <Divider inset={60} />
+            </View>
+          );
+        })}
+      </View>
+    ) : undefined;
+
   return (
     <View
       style={[
@@ -118,6 +223,7 @@ export function NewChatScreen() {
         data={contacts}
         keyExtractor={item => item.id}
         ListHeaderComponent={header}
+        ListFooterComponent={footer}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
@@ -142,11 +248,13 @@ export function NewChatScreen() {
           </View>
         )}
         ListEmptyComponent={
-          <AppText
-            tone="muted"
-            style={{ textAlign: 'center', marginTop: theme.spacing.xl }}>
-            No contacts found
-          </AppText>
+          people.length === 0 ? (
+            <AppText
+              tone="muted"
+              style={{ textAlign: 'center', marginTop: theme.spacing.xl }}>
+              No results
+            </AppText>
+          ) : undefined
         }
       />
     </View>
@@ -156,6 +264,7 @@ export function NewChatScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
+  bold: { fontWeight: '700' },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -179,4 +288,11 @@ const styles = StyleSheet.create({
     marginRight: 14,
   },
   contactText: { flex: 1, marginLeft: 14 },
+  pill: {
+    borderWidth: 1,
+    borderRadius: 9999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  pillGap: { marginLeft: 6 },
 });
