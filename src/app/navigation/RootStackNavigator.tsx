@@ -5,6 +5,7 @@ import { MainTabNavigator } from './MainTabNavigator';
 import { ChatDetailScreen } from '../../features/chats/screens/ChatDetailScreen';
 import { NewChatScreen } from '../../features/contacts';
 import { SettingsScreen } from '../../features/settings';
+import { FriendsScreen, RequestsScreen } from '../../features/friendships';
 import {
   LoginScreen,
   RegisterScreen,
@@ -54,6 +55,16 @@ export function RootStackNavigator() {
       ) : (
         <>
           <Stack.Screen name="MainTabs" component={MainTabNavigator} />
+          <Stack.Screen
+            name="Requests"
+            component={RequestsScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="Friends"
+            component={FriendsScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
           <Stack.Screen
             name="Settings"
             component={SettingsScreen}

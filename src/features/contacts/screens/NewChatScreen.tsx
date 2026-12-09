@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,37 +7,79 @@ import { useTheme } from '../../../providers';
 import {
   AppText,
   Avatar,
+  Badge,
   Divider,
   Input,
 } from '../../../design-system/components';
 import { LiquidGlassView } from '../../../design-system/glass/GlassBase';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { useChatStore } from '../../chats';
+import { useFriendship } from '../../friendships';
 import { mockContacts } from '../data/mockContacts';
 import { mockDirectory } from '../data/mockDirectory';
 import type { Contact, DirectoryUser } from '../types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
-type FriendState = 'none' | 'pending';
-
-const actions = [
-  { key: 'group', icon: '👥', title: 'New Group' },
-  { key: 'username', icon: '@', title: 'Add by Username' },
-  { key: 'qr', icon: '▣', title: 'Scan QR Code' },
-  { key: 'link', icon: '🔗', title: 'Invite via Link' },
-];
 
 export function NewChatScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
   const { chats } = useChatStore();
+  const friendship = useFriendship();
   const [query, setQuery] = useState('');
-  const [friendStates, setFriendStates] = useState<Record<string, FriendState>>(
-    {},
-  );
 
   const q = query.trim().toLowerCase().replace(/^@/, '');
+  const requestCount =
+    friendship.incomingCount + friendship.messageRequests.length;
+
+  const soon = (name: string) =>
+    Alert.alert(name, 'This is built in its own step.');
+
+  const actions = [
+    {
+      key: 'requests',
+      icon: '📨',
+      title: 'Requests',
+      badge: requestCount,
+      onPress: () => navigation.navigate('Requests'),
+    },
+    {
+      key: 'friends',
+      icon: '🤝',
+      title: 'Friends',
+      badge: 0,
+      onPress: () => navigation.navigate('Friends'),
+    },
+    {
+      key: 'group',
+      icon: '👥',
+      title: 'New Group',
+      badge: 0,
+      onPress: () => soon('New Group'),
+    },
+    {
+      key: 'username',
+      icon: '@',
+      title: 'Add by Username',
+      badge: 0,
+      onPress: () => soon('Add by Username'),
+    },
+    {
+      key: 'qr',
+      icon: '▣',
+      title: 'Scan QR Code',
+      badge: 0,
+      onPress: () => soon('Scan QR Code'),
+    },
+    {
+      key: 'link',
+      icon: '🔗',
+      title: 'Invite via Link',
+      badge: 0,
+      onPress: () => soon('Invite via Link'),
+    },
+  ];
 
   const contacts = useMemo(() => {
     const list = q
@@ -53,11 +95,12 @@ export function NewChatScreen() {
     const digits = q.replace(/\D/g, '');
     return mockDirectory.filter(
       u =>
-        u.name.toLowerCase().includes(q) ||
-        u.username.toLowerCase().includes(q) ||
-        (digits.length >= 3 && u.phone.replace(/\D/g, '').includes(digits)),
+        !friendship.isBlocked(u.id) &&
+        (u.name.toLowerCase().includes(q) ||
+          u.username.toLowerCase().includes(q) ||
+          (digits.length >= 3 && u.phone.replace(/\D/g, '').includes(digits))),
     );
-  }, [q]);
+  }, [q, friendship]);
 
   const openChat = (contact: Contact) => {
     const existing = chats.find(chat => chat.name === contact.name);
@@ -68,20 +111,27 @@ export function NewChatScreen() {
     });
   };
 
-  const sendMessageRequest = (user: DirectoryUser) => {
+  const messageUser = (user: DirectoryUser) => {
+    const friend = friendship.isFriend(user.id);
     navigation.navigate('ChatDetail', {
-      conversationId: 'req-' + user.id,
+      conversationId: friend ? 'f-' + user.id : 'req-' + user.id,
       title: user.name,
       isGroup: false,
-      isRequest: true,
+      isRequest: !friend,
     });
   };
 
   const toggleFriend = (user: DirectoryUser) => {
-    setFriendStates(prev => ({
-      ...prev,
-      [user.id]: prev[user.id] === 'pending' ? 'none' : 'pending',
-    }));
+    const pendingId = friendship.pendingOutgoingId(user.id);
+    if (pendingId) {
+      friendship.cancelRequest(pendingId);
+      return;
+    }
+    friendship.sendRequest({
+      id: user.id,
+      name: user.name,
+      username: user.username,
+    });
   };
 
   const header = (
@@ -100,7 +150,10 @@ export function NewChatScreen() {
           style={{ marginBottom: theme.spacing.lg }}>
           {actions.map((action, index) => (
             <View key={action.key}>
-              <Pressable accessibilityRole="button" style={styles.row}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={action.onPress}
+                style={styles.row}>
                 <View
                   style={[
                     styles.iconCircle,
@@ -113,6 +166,7 @@ export function NewChatScreen() {
                 <AppText variant="body" style={styles.flex}>
                   {action.title}
                 </AppText>
+                {action.badge > 0 ? <Badge count={action.badge} /> : null}
               </Pressable>
               {index < actions.length - 1 ? <Divider inset={68} /> : null}
             </View>
@@ -141,7 +195,8 @@ export function NewChatScreen() {
           OTHER PEOPLE
         </AppText>
         {people.map(user => {
-          const pending = friendStates[user.id] === 'pending';
+          const isFriend = friendship.isFriend(user.id);
+          const pending = Boolean(friendship.pendingOutgoingId(user.id));
           return (
             <View key={user.id}>
               <View style={styles.row}>
@@ -154,30 +209,36 @@ export function NewChatScreen() {
                     @{user.username}
                   </AppText>
                 </View>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => toggleFriend(user)}
-                  style={[
-                    styles.pill,
-                    {
-                      borderColor: pending
-                        ? theme.colors.border
-                        : theme.colors.primary,
-                      backgroundColor: pending
-                        ? 'transparent'
-                        : theme.colors.primary + '26',
-                    },
-                  ]}>
-                  <AppText
-                    variant="caption"
-                    tone={pending ? 'secondary' : 'accent'}
-                    style={styles.bold}>
-                    {pending ? 'Pending' : 'Add Friend'}
+                {isFriend ? (
+                  <AppText variant="caption" tone="muted" style={styles.bold}>
+                    Friends
                   </AppText>
-                </Pressable>
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => toggleFriend(user)}
+                    style={[
+                      styles.pill,
+                      {
+                        borderColor: pending
+                          ? theme.colors.border
+                          : theme.colors.primary,
+                        backgroundColor: pending
+                          ? 'transparent'
+                          : theme.colors.primary + '26',
+                      },
+                    ]}>
+                    <AppText
+                      variant="caption"
+                      tone={pending ? 'secondary' : 'accent'}
+                      style={styles.bold}>
+                      {pending ? 'Pending' : 'Add Friend'}
+                    </AppText>
+                  </Pressable>
+                )}
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => sendMessageRequest(user)}
+                  onPress={() => messageUser(user)}
                   style={[
                     styles.pill,
                     styles.pillGap,

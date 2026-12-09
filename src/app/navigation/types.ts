@@ -21,6 +21,8 @@ export type RootStackParamList = {
   MainTabs: undefined;
   NewChat: undefined;
   Settings: undefined;
+  Requests: undefined;
+  Friends: undefined;
   ChatDetail: {
     conversationId: string;
     title: string;
